@@ -2,6 +2,21 @@
 
 Dec 15, 2026 · @andy
 
+## Status
+
+Dec 15, 2026: v1 is built. `species-tagger setup` and `species-tagger <folder>` both work on the MacBook. What is left is calibrating the cutoff and importing a photo whose sidecar the tool created from scratch. See README.md for how to install and run it.
+
+Where the build differs from or adds to the plan below:
+
+- `uv tool install` installs the dependencies. `setup` checks them, downloads the model and runs the self-test.
+- `--min-score` defaults to 0.5. This is a provisional value, not a calibrated one.
+- A photo whose best guess is not an animal counts as unknown, because BioCLIP also knows plants and fungi.
+- If BioCLIP has no common name for a species, the keyword is the scientific name.
+- `--dry-run` covers every photo, including ones already in the manifest.
+- `--force` removes a keyword the tool added earlier if the new answer is different. Keywords the tool did not add are kept.
+- Portrait CR3s are rotated upright first. The embedded preview is stored sideways, and a sideways test photo was misidentified.
+- Subfolders are not searched.
+
 ## Goal
 
 v1 is a command-line tool for macOS that identifies the animal species in each photo in a folder and writes it as a keyword that Lightroom cloud can search. It runs BioCLIP 2 locally through the [pybioclip](https://github.com/imageomics/pybioclip) package. It classifies from the JPEG preview embedded in each raw file, so it never decodes a raw. At the end it prints a count per species.
@@ -53,7 +68,7 @@ v1 has two commands, `species-tagger setup` and `species-tagger <folder>`. The f
 | Option | What it does | Default |
 | --- | --- | --- |
 | `--dry-run` | Classify and print each photo's top guesses and scores, but write nothing | Off |
-| `--min-score <n>` | Cutoff below which a photo counts as unknown | Not set yet, see below |
+| `--min-score <n>` | Cutoff below which a photo counts as unknown | 0.5, provisional, see below |
 | `--device <name>` | Force `cuda`, `mps` or `cpu` | Auto-detect |
 | `--force` | Ignore the manifest and reclassify every file | Off |
 
@@ -76,7 +91,7 @@ The test uses `tag_test.py`, a script that writes one given species keyword to e
 | Only the JPEG found | Lightroom ignores sidecar keywords. Step 5 of the pipeline changes: convert each CR3 to DNG, which holds XMP inside the file, and import the DNG. |
 | Neither found | `dc:subject` is not enough by itself. Investigate before building. |
 
-**Result, Dec 15, 2026: sidecars work, so no DNG conversion is needed.** One CR3 (Canon EOS R6 Mark II) was imported with a sidecar that Lightroom had written earlier and `tag_test.py` had added the keyword to. The keyword showed up on the photo in Lightroom. Searching `keyword: great blue heron` found it, and so did plain `great blue heron`. The plain search returned about 700 photos, so the `keyword:` form is the easier way to find tagged photos.
+**Result, Dec 15, 2026: sidecars work, so no DNG conversion is needed.** One CR3 (Canon EOS R6 Mark II) was imported with a sidecar that Lightroom had written earlier and `tag_test.py` had added the keyword to. The keyword showed up on the photo in Lightroom. Searching `keyword: great blue heron` found it, and so did plain `great blue heron`. The photo is of a White-tailed Kite, so plain search must have matched the keyword and not the picture. The plain search returned about 700 photos, many with no keyword, because Lightroom's search also guesses from picture content, so the `keyword:` form is the easier way to find tagged photos.
 
 Not tested yet: a sidecar created from scratch by the script, and a JPEG.
 
@@ -245,4 +260,4 @@ These are the facts the build can rely on, with their sources:
 - Lightroom cloud keywords are a flat list with no hierarchy. See [Lightroom Queen on keyword sync](https://www.lightroomqueen.com/sync-keywords/).
 - Adobe's public Lightroom API has no documented way to write keywords to an existing asset. See this [Adobe community thread](https://community.adobe.com/questions-680/lightroom-partner-api-writing-keywords-title-and-caption-of-existing-assets-1654313) from November 2026.
 
-The speed figures discussed for this project, about 0.15–0.3 s per image on the MacBook Air and 15–25 ms on the RTX 4070 Ti Super, are estimates and have not been measured.
+The speed figures discussed for this project, were estimates: about 0.15–0.3 s per image on the MacBook Air and 15–25 ms on the RTX 4070 Ti Super. Measured on the MacBook (M4): about 0.2–0.3 s per image once the model is loaded, plus about 20 s to start. The RTX figure has not been measured.

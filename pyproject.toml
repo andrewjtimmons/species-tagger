@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "species-tagger"
+version = "0.1.0"
+description = "Tag photos with the animal species in them, as keywords Lightroom can search"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pybioclip>=2.1.6,<3", "pillow"]
+
+[project.scripts]
+species-tagger = "species_tagger.cli:main"
+
+[tool.setuptools]
+packages = ["species_tagger"]
+
+[tool.setuptools.package-data]
+species_tagger = ["data/*.jpg"]
