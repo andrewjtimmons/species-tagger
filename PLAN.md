@@ -34,7 +34,7 @@ These are out of scope for v1:
 2. **Extract previews.** Pull the embedded full-size JPEG from each CR3 with exiftool, streamed straight into memory. No temp files are written. A small background queue extracts a few photos ahead of the model. JPEGs are read directly.
 3. **Classify.** Run BioCLIP 2 through pybioclip's `TreeOfLifeClassifier` at species rank. Each photo gets a top species, its common name and a score.
 4. **Apply the cutoff.** A photo whose top score is below the cutoff counts as unknown and gets no keyword. BioCLIP always guesses something, even for a photo with no animal, so the cutoff is what keeps bad tags out.
-5. **Write keywords.** Write the common name, such as "Great Blue Heron", to XMP `dc:subject`. For a CR3 this goes in a sidecar next to the file (`IMG_1234.CR3` gets `IMG_1234.xmp`), and the raw is never modified. For a JPEG the keyword is embedded in the file. Lightroom cloud keywords are flat, so no hierarchical fields are written. Exiftool runs once in `-stay_open` batch mode, because launching it per file costs 100–200 ms each.
+5. **Write keywords.** Write the common name, such as "Great Blue Heron", to XMP `dc:subject`. For a CR3 this goes in a sidecar next to the file (`IMG_1234.CR3` gets `IMG_1234.xmp`), and the raw is never modified. If the sidecar already exists, the keyword is added to it, and its existing keywords, edits and other metadata are kept. Otherwise a new sidecar is created. For a JPEG the keyword is embedded in the file. Lightroom cloud keywords are flat, so no hierarchical fields are written. Exiftool runs once in `-stay_open` batch mode, because launching it per file costs 100–200 ms each.
 6. **Record and report.** Append each file and its result to a manifest file in the folder. The manifest is how the tool knows a file is done. A keyword cannot serve as that marker, because unknown photos have no keyword and would be reclassified on every run. Then print the counts, highest first:
 
 ```
@@ -76,6 +76,10 @@ The test uses `tag_test.py`, a script that writes one given species keyword to e
 | Only the JPEG found | Lightroom ignores sidecar keywords. Step 5 of the pipeline changes: convert each CR3 to DNG, which holds XMP inside the file, and import the DNG. |
 | Neither found | `dc:subject` is not enough by itself. Investigate before building. |
 
+**Result, Dec 15, 2026: sidecars work, so no DNG conversion is needed.** One CR3 (Canon EOS R6 Mark II) was imported with a sidecar that Lightroom had written earlier and `tag_test.py` had added the keyword to. The keyword showed up on the photo in Lightroom. Searching `keyword: great blue heron` found it, and so did plain `great blue heron`. The plain search returned about 700 photos, so the `keyword:` form is the easier way to find tagged photos.
+
+Not tested yet: a sidecar created from scratch by the script, and a JPEG.
+
 The script has been run on a JPEG and a stand-in file with a `.CR3` extension, not on a real CR3. It wrote the keyword to `dc:subject` in both cases, left the stand-in raw unchanged, and did not duplicate the keyword on a second run.
 
 ```python
@@ -87,6 +91,8 @@ keyword to XMP dc:subject, the standard keyword field.
 
   Raw files (CR3, CR2, ...): the keyword goes in a sidecar next to the
   file, e.g. IMG_1234.CR3 -> IMG_1234.xmp. The raw file is not modified.
+  If the sidecar already exists, the keyword is added to it and everything
+  else in it is kept. Otherwise a new sidecar is created.
 
   JPEG / HEIC / TIFF / DNG: the keyword is embedded in the file itself.
 
@@ -95,6 +101,8 @@ Usage:
 
 Requires exiftool (macOS: brew install exiftool).
 """
+
+from __future__ import annotations
 
 import argparse
 import shutil
@@ -106,10 +114,19 @@ RAW_EXTS = {".cr3", ".cr2", ".crw", ".nef", ".arw", ".raf", ".orf", ".rw2"}
 EMBED_EXTS = {".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".dng"}
 
 
+def find_sidecar(photo: Path) -> Path | None:
+    """Return the photo's existing sidecar, matching .xmp in any case."""
+    for p in photo.parent.iterdir():
+        if p.stem == photo.stem and p.suffix.lower() == ".xmp":
+            return p
+    return None
+
+
 def write_keyword(target: Path, keyword: str) -> None:
     """Add the keyword to dc:subject in target, without duplicating it.
 
-    If target is an .xmp file that does not exist yet, exiftool creates it.
+    Other keywords and metadata already in target are kept. If target is an
+    .xmp file that does not exist yet, exiftool creates it.
     """
     cmd = [
         "exiftool",
@@ -159,8 +176,13 @@ def main() -> int:
     tagged = 0
     for photo in photos:
         is_raw = photo.suffix.lower() in RAW_EXTS
-        target = photo.with_suffix(".xmp") if is_raw else photo
-        where = f"sidecar {target.name}" if is_raw else "embedded"
+        if is_raw:
+            existing = find_sidecar(photo)
+            target = existing or photo.with_suffix(".xmp")
+            where = f"{'updated' if existing else 'created'} sidecar {target.name}"
+        else:
+            target = photo
+            where = "embedded"
         try:
             write_keyword(target, args.species)
         except RuntimeError as err:

@@ -6,6 +6,8 @@ keyword to XMP dc:subject, the standard keyword field.
 
   Raw files (CR3, CR2, ...): the keyword goes in a sidecar next to the
   file, e.g. IMG_1234.CR3 -> IMG_1234.xmp. The raw file is not modified.
+  If the sidecar already exists, the keyword is added to it and everything
+  else in it is kept. Otherwise a new sidecar is created.
 
   JPEG / HEIC / TIFF / DNG: the keyword is embedded in the file itself.
 
@@ -14,6 +16,8 @@ Usage:
 
 Requires exiftool (macOS: brew install exiftool).
 """
+
+from __future__ import annotations
 
 import argparse
 import shutil
@@ -25,10 +29,19 @@ RAW_EXTS = {".cr3", ".cr2", ".crw", ".nef", ".arw", ".raf", ".orf", ".rw2"}
 EMBED_EXTS = {".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".dng"}
 
 
+def find_sidecar(photo: Path) -> Path | None:
+    """Return the photo's existing sidecar, matching .xmp in any case."""
+    for p in photo.parent.iterdir():
+        if p.stem == photo.stem and p.suffix.lower() == ".xmp":
+            return p
+    return None
+
+
 def write_keyword(target: Path, keyword: str) -> None:
     """Add the keyword to dc:subject in target, without duplicating it.
 
-    If target is an .xmp file that does not exist yet, exiftool creates it.
+    Other keywords and metadata already in target are kept. If target is an
+    .xmp file that does not exist yet, exiftool creates it.
     """
     cmd = [
         "exiftool",
@@ -78,8 +91,13 @@ def main() -> int:
     tagged = 0
     for photo in photos:
         is_raw = photo.suffix.lower() in RAW_EXTS
-        target = photo.with_suffix(".xmp") if is_raw else photo
-        where = f"sidecar {target.name}" if is_raw else "embedded"
+        if is_raw:
+            existing = find_sidecar(photo)
+            target = existing or photo.with_suffix(".xmp")
+            where = f"{'updated' if existing else 'created'} sidecar {target.name}"
+        else:
+            target = photo
+            where = "embedded"
         try:
             write_keyword(target, args.species)
         except RuntimeError as err:
