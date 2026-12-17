@@ -17,4 +17,4 @@ species-tagger = "species_tagger.cli:main"
 packages = ["species_tagger"]
 
 [tool.setuptools.package-data]
-species_tagger = ["data/*.jpg"]
+species_tagger = ["data/*.jpg", "data/*.csv"]

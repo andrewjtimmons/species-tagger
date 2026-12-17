@@ -5,7 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-ANIMAL_KINGDOMS = {"Animalia", "Metazoa"}
+from .region import ANIMAL_KINGDOMS, group_labels, load_species
+
 DEVICES = ("cuda", "mps", "cpu")
 SMALL_WORDS = {"of", "the", "and", "in", "de", "du", "la"}
 
@@ -58,7 +59,9 @@ def pick_device(requested: str | None = None) -> str:
 
 
 class Classifier:
-    def __init__(self, device: str, offline: bool = True) -> None:
+    def __init__(
+        self, device: str, offline: bool = True, region: str | None = None
+    ) -> None:
         if offline:
             # Setup already downloaded everything. This stops Hugging Face from
             # checking for updates, so a run needs no network. It must be set
@@ -68,12 +71,46 @@ class Classifier:
 
         self._rank = Rank.SPECIES
         self._model = TreeOfLifeClassifier(device=device)
+        self._groups = None
+        if region:
+            self._limit_to(region)
+
+    def _limit_to(self, region: str) -> None:
+        import torch
+
+        assigned, self._groups = group_labels(
+            self._model.get_current_txt_names(), load_species(region)
+        )
+        assigned = torch.tensor(assigned)
+        self._kept = torch.nonzero(assigned >= 0).squeeze(1)
+        self._group_of_kept = assigned[self._kept]
 
     def classify(self, image, k: int = 3) -> list[Guess]:
         """The k best guesses, highest score first."""
+        if self._groups is not None:
+            return self._classify_in_region(image, k)
         rows = self._model.predict(
             [image], self._rank, k=k, callback=lambda done, total: None
         )
         return [
             Guess(r["species"], r["common_name"], r["kingdom"], r["score"]) for r in rows
+        ]
+
+    def _classify_in_region(self, image, k: int) -> list[Guess]:
+        import torch
+
+        probs = self._model.create_batched_probabilities_for_images(
+            [image],
+            self._model.get_txt_embeddings(),
+            batch_size=1,
+            callback=lambda done, total: None,
+        )["0"]
+        # Drop the labels outside the region and scale the rest to add up to 1.
+        # That equals running the model with only those labels.
+        kept = probs[self._kept]
+        scores = torch.zeros(len(self._groups)).index_add_(0, self._group_of_kept, kept)
+        top = (scores / scores.sum()).topk(k)
+        return [
+            Guess(*self._groups[i], score)
+            for i, score in zip(top.indices.tolist(), top.values.tolist())
         ]

@@ -12,14 +12,15 @@ from pathlib import Path
 
 from . import model
 from .photos import ExifTool, find_photos, load_image, update_keywords
+from .region import REGIONS
 from .setup_check import exiftool_missing, run_setup, setup_has_passed
 
 MANIFEST_NAME = "species-tagger-manifest.jsonl"
 UNKNOWN = "unknown"
 PREFETCH = 4
 
-# Provisional. Calibrate with --dry-run on photos of known species.
-DEFAULT_MIN_SCORE = 0.5
+DEFAULT_MIN_SCORE = 0.8
+DEFAULT_REGION = "california"
 
 
 def score_arg(text: str) -> float:
@@ -47,6 +48,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=DEFAULT_MIN_SCORE,
         metavar="N",
         help="below this score, 0 to 1, a photo is unknown (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--region",
+        choices=[*REGIONS, "none"],
+        default=DEFAULT_REGION,
+        help="only guess animals found in this region (default: %(default)s)",
     )
     parser.add_argument("--device", choices=model.DEVICES, help="default: auto-detect")
     parser.add_argument(
@@ -177,8 +184,13 @@ def run_folder(args: argparse.Namespace) -> int:
     except ValueError as err:
         print(err)
         return 1
-    print(f"Loading BioCLIP 2 on {device}, cutoff {args.min_score}", flush=True)
-    return process(photos, model.Classifier(device), args, manifest, done)
+    region = None if args.region == "none" else args.region
+    print(
+        f"Loading BioCLIP 2 on {device}, cutoff {args.min_score}, "
+        f"region {args.region}",
+        flush=True,
+    )
+    return process(photos, model.Classifier(device, region=region), args, manifest, done)
 
 
 def main(argv: list[str] | None = None) -> int:

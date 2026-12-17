@@ -6,10 +6,13 @@ Dec 15, 2026 · @andy
 
 Dec 15, 2026: v1 is built. `species-tagger setup` and `species-tagger <folder>` both work on the MacBook. What is left is calibrating the cutoff and importing a photo whose sidecar the tool created from scratch. See README.md for how to install and run it.
 
+First real batch, Dec 16, 2026: 1,635 CR3s in 9.5 minutes, no failures. 1,292 were tagged across 10 species and 343 were unknown. In a spot check of 40 tagged photos the tags looked right, apart from one crow that may be a raven. Most of the 40 unknowns checked did show a bird, often the same one as in neighboring photos. Several best guesses between 0.6 and 0.8 were wrong, which supports the 0.8 cutoff.
+
 Where the build differs from or adds to the plan below:
 
 - `uv tool install` installs the dependencies. `setup` checks them, downloads the model and runs the self-test.
-- `--min-score` defaults to 0.5. This is a provisional value, not a calibrated one.
+- `--min-score` defaults to 0.8, chosen by Andy on Dec 16, 2026. It has not been calibrated on photos of known species.
+- Guesses are limited to animals found in California by default (`--region california`, added Dec 16, 2026). The list comes from iNaturalist. `--region none` turns it off. This replaces the `--region-taxa` idea below: pybioclip's own subset feature would force a plant photo into the nearest animal, so plants and fungi stay in as possible answers.
 - A photo whose best guess is not an animal counts as unknown, because BioCLIP also knows plants and fungi.
 - If BioCLIP has no common name for a species, the keyword is the scientific name.
 - `--dry-run` covers every photo, including ones already in the manifest.
@@ -68,7 +71,7 @@ v1 has two commands, `species-tagger setup` and `species-tagger <folder>`. The f
 | Option | What it does | Default |
 | --- | --- | --- |
 | `--dry-run` | Classify and print each photo's top guesses and scores, but write nothing | Off |
-| `--min-score <n>` | Cutoff below which a photo counts as unknown | 0.5, provisional, see below |
+| `--min-score <n>` | Cutoff below which a photo counts as unknown | 0.8, see below |
 | `--device <name>` | Force `cuda`, `mps` or `cpu` | Auto-detect |
 | `--force` | Ignore the manifest and reclassify every file | Off |
 
@@ -242,7 +245,7 @@ Three decisions are still open:
 
 - [ ] Keyword format: common name only, or common name plus scientific name as a second keyword?
 - [ ] Cutoff value for `--min-score`, set from a dry run on photos with known species.
-- [ ] Which accuracy options, if any, go into v1. A regional species list is the strongest candidate.
+- [x] Which accuracy options, if any, go into v1. A regional species list, limited to California.
 
 The build goes in this order:
 

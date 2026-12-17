@@ -15,6 +15,7 @@ from PIL import Image
 
 from species_tagger import cli
 from species_tagger.model import Guess, title_case
+from species_tagger.region import group_labels, load_species
 from species_tagger.photos import (
     ExifTool, ExifToolError, find_photos, load_image, read_keywords, update_keywords,
 )
@@ -149,6 +150,24 @@ class TaggerTest(unittest.TestCase):
         manifest.write_text('{"file": "a.jpg"}\n{"file": "b.j')
         cli.append_manifest(manifest, {"file": "c.jpg"})
         self.assertEqual(set(cli.read_manifest(manifest)), {"a.jpg", "c.jpg"})
+
+    def test_region_groups(self):
+        def label(kingdom, class_, name, common=""):
+            return [[kingdom, "", class_, "", "", *name.split()], common]
+
+        labels = [
+            label("Animalia", "Aves", "Ardea herodias", "Great blue heron"),
+            label("Animalia", "Aves", "Accipiter cooperii", "Cooper's hawk"),  # renamed
+            label("Animalia", "Aves", "Astur cooperii"),  # same species, new name
+            label("Animalia", "Aves", "Circus cyaneus", "Hen harrier"),  # split
+            label("Animalia", "Aves", "Elanus caeruleus", "Black-winged Kite"),  # not in CA
+            label("Plantae", "", "Quercus robur", "English oak"),
+        ]
+        assigned, groups = group_labels(labels, load_species("california"))
+        names = [groups[i][1] if i >= 0 else None for i in assigned]
+        self.assertEqual(names, ["Great Blue Heron", "Cooper's Hawk", "Cooper's Hawk",
+                                 "Northern Harrier", None, "English oak"])
+        self.assertEqual(assigned[1], assigned[2])
 
     def test_refuses_to_run_before_setup(self):
         out = io.StringIO()

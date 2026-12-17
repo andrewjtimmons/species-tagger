@@ -26,7 +26,8 @@ species-tagger /path/to/folder             # write keywords
 | Option | What it does | Default |
 | --- | --- | --- |
 | `--dry-run` | Print the top 3 guesses for every photo, write nothing | Off |
-| `--min-score N` | Below this score (0 to 1) a photo is unknown | 0.5, provisional |
+| `--min-score N` | Below this score (0 to 1) a photo is unknown | 0.8 |
+| `--region NAME` | Only guess animals found in this region: `california` or `none` | `california` |
 | `--device NAME` | Force `cuda`, `mps` or `cpu` | Auto-detect |
 | `--force` | Redo photos that are already done | Off |
 
@@ -44,6 +45,18 @@ and search `keyword: great blue heron`.
 
 Subfolders are not searched. A photo whose best guess is a plant or fungus counts
 as unknown.
+
+## Region
+
+By default only animals recorded in California can be guessed. Use `--region none`
+for photos taken elsewhere. The list is every animal species with a research-grade,
+wild observation in California on [iNaturalist](https://www.inaturalist.org), and
+its common names are the ones used as keywords. To refresh it, run
+`python3 tools/fetch_region.py 14 species_tagger/data/california.csv`.
+
+BioCLIP and iNaturalist sometimes use different names for a species.
+`species_tagger/region.py` matches them up. Dogs and wolves share one label in
+BioCLIP, and it is written as "Domestic Dog".
 
 ## Tests
 
