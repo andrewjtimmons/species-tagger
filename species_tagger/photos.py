@@ -9,6 +9,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from .bursts import parse_time
+
 RAW_EXTS = {".cr3"}
 JPEG_EXTS = {".jpg", ".jpeg"}
 ORIENTATION_TAG = 0x0112
@@ -51,8 +53,11 @@ class ExifTool:
                 self._proc.kill()
                 self._proc.wait()
 
-    def run(self, *args: str) -> bytes:
-        """Run one exiftool command and return its stdout."""
+    def run(self, *args: str, check: bool = True) -> bytes:
+        """Run one exiftool command and return its stdout.
+
+        With check=False, errors about some of the files are ignored.
+        """
         if any("\n" in a or "\r" in a for a in args):
             raise ExifToolError("file names containing line breaks are not supported")
         self._count += 1
@@ -75,7 +80,7 @@ class ExifTool:
                 status = line[len(marker):].strip(b"}\r\n ")
                 break
             errors.append(line.decode(errors="replace").strip())
-        if status != b"0":
+        if check and status != b"0":
             raise ExifToolError("; ".join(errors) or f"exiftool failed ({status.decode()})")
         return out
 
@@ -130,6 +135,20 @@ def _decode(source, orientation: int | None = None) -> Image.Image:
         if orientation is not None:
             image.getexif()[ORIENTATION_TAG] = orientation
         return ImageOps.exif_transpose(image).convert("RGB")
+
+
+def read_times(photos: list[Path], exiftool: ExifTool) -> dict[str, float]:
+    """When each photo was taken, in seconds. Photos without a date are left out."""
+    tags = ("-SubSecDateTimeOriginal", "-DateTimeOriginal")
+    out = exiftool.run("-j", "-fast2", *tags, *map(str, photos), check=False)
+    times = {}
+    for record in json.loads(out or b"[]"):
+        taken = parse_time(
+            record.get("SubSecDateTimeOriginal") or record.get("DateTimeOriginal")
+        )
+        if taken is not None:
+            times[Path(record["SourceFile"]).name] = taken
+    return times
 
 
 def find_sidecar(photo: Path) -> Path | None:

@@ -30,6 +30,7 @@ species-tagger /path/to/folder             # write keywords
 | `--region NAME` | Only guess animals found in this region: `california` or `none` | `california` |
 | `--device NAME` | Force `cuda`, `mps` or `cpu` | Auto-detect |
 | `--force` | Redo photos that are already done | Off |
+| `--no-bursts` | Do not name unknown photos from the photos around them | Off |
 
 Then import the photos into Lightroom, leaving the `.xmp` files next to them,
 and search `keyword: great blue heron`.
@@ -45,6 +46,16 @@ and search `keyword: great blue heron`.
 
 Subfolders are not searched. A photo whose best guess is a plant or fungus counts
 as unknown.
+
+## Bursts
+
+After classifying, an unknown photo can take its species from the nearest
+identified photos before and after it, if those two agree and were taken:
+
+- within 1 second of each other, or
+- within 60 seconds of each other, and the photo's own best guess is that species.
+
+These photos have a `burst` field in the manifest naming the two photos used.
 
 ## Region
 

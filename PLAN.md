@@ -18,6 +18,7 @@ Where the build differs from or adds to the plan below:
 - `--dry-run` covers every photo, including ones already in the manifest.
 - `--force` removes a keyword the tool added earlier if the new answer is different. Keywords the tool did not add are kept.
 - Portrait CR3s are rotated upright first. The embedded preview is stored sideways, and a sideways test photo was misidentified.
+- Unknown photos can take their species from the photos just before and after them (added Dec 16, 2026, see Bursts in README.md). On the first batch this named 151 of the 343 unknowns. All 151 were looked at: about 14 show a small, blurry bird that is probably, but not certainly, the same species.
 - Subfolders are not searched.
 
 ## Goal

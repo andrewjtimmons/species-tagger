@@ -15,6 +15,7 @@ from PIL import Image
 
 from species_tagger import cli
 from species_tagger.model import Guess, title_case
+from species_tagger.bursts import find_fills, parse_time
 from species_tagger.region import group_labels, load_species
 from species_tagger.photos import (
     ExifTool, ExifToolError, find_photos, load_image, read_keywords, update_keywords,
@@ -150,6 +151,55 @@ class TaggerTest(unittest.TestCase):
         manifest.write_text('{"file": "a.jpg"}\n{"file": "b.j')
         cli.append_manifest(manifest, {"file": "c.jpg"})
         self.assertEqual(set(cli.read_manifest(manifest)), {"a.jpg", "c.jpg"})
+
+    def test_find_fills(self):
+        def entry(keyword, species="Ardea herodias", **extra):
+            return {"keyword": keyword, "species": species, **extra}
+
+        heron, agrees, other = entry("Heron"), entry(None), entry(None, "Capra hircus")
+
+        def filled(*rows):
+            names = "abcdefgh"
+            entries = {names[i]: e for i, (e, _) in enumerate(rows)}
+            times = {names[i]: t for i, (_, t) in enumerate(rows)}
+            return [f.file for f in find_fills(entries, times)]
+
+        # Same burst: filled whatever the photo's own guess was.
+        self.assertEqual(filled((heron, 0), (other, 0.1), (agrees, 0.2), (heron, 0.3)), ["b", "c"])
+        # Same scene: filled only if the photo's own guess agrees.
+        self.assertEqual(filled((heron, 0), (other, 5), (agrees, 6), (heron, 30)), ["c"])
+        self.assertEqual(filled((heron, 0), (agrees, 5), (heron, 90)), [])
+        # The neighbors must agree, and there must be one on each side.
+        kite = entry("Kite", "Elanus leucurus")
+        self.assertEqual(filled((heron, 0), (agrees, 0.1), (kite, 0.2)), [])
+        self.assertEqual(filled((heron, 0), (agrees, 0.1)), [])
+        # A photo that was filled in does not vouch for others.
+        borrowed = entry("Heron", burst=["x", "y"])
+        self.assertEqual(filled((heron, 0), (agrees, 0.1), (borrowed, 0.2)), [])
+
+    def test_parse_time(self):
+        gap = parse_time("2026:12:16 16:54:42.07-07:00") - parse_time("2026:12:16 16:54:41.97-07:00")
+        self.assertAlmostEqual(gap, 0.1, places=3)
+        self.assertIsNone(parse_time(None))
+        self.assertIsNone(parse_time("0000:00:00 00:00:00"))
+
+    def test_bursts_are_filled_on_a_rerun_and_undone_by_force(self):
+        photos = [self.jpeg(f"{n}.jpg") for n in "abc"]
+        for i, photo in enumerate(photos):
+            self.exiftool.run("-overwrite_original", "-DateTimeOriginal=2026:12:16 10:00:00",
+                              f"-SubSecTimeOriginal={i}0", str(photo))
+        manifest = self.dir / cli.MANIFEST_NAME
+        for name, keyword in (("a", "Heron"), ("b", None), ("c", "Heron")):
+            cli.append_manifest(manifest, {"file": f"{name}.jpg", "keyword": keyword,
+                                           "species": "Ardea herodias", "score": 0.5})
+        self.assertIn("No photos to tag", self.run_cli(KITE, "--no-bursts")[1])
+        code, out, calls = self.run_cli(KITE)
+        self.assertEqual((code, calls), (0, 0))
+        self.assertIn("Heron: 1\nunknown: 0\n(1 named", out)
+        self.assertEqual(self.keywords(photos[1]), ["Heron"])
+        self.assertIn("No photos to tag", self.run_cli(KITE)[1])
+        self.run_cli(KITE, "--force")
+        self.assertEqual(self.keywords(photos[1]), ["White-tailed Kite"])
 
     def test_region_groups(self):
         def label(kingdom, class_, name, common=""):
