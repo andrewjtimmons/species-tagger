@@ -7,6 +7,8 @@ name = "species-tagger"
 version = "0.1.0"
 description = "Tag photos with the animal species in them, as keywords Lightroom can search"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["pybioclip>=2.1.6,<3", "pillow"]
 

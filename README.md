@@ -96,3 +96,8 @@ uv venv --python 3.12 && uv pip install -e .
 - [pybioclip](https://github.com/Imageomics/pybioclip) by John Bradley et al. (MIT license)
 - California species list from [iNaturalist](https://www.inaturalist.org)
 - [ExifTool](https://exiftool.org) by Phil Harvey
+
+## License
+
+The code is under the [MIT license](LICENSE). The California species list is data
+from iNaturalist and is not covered by it.
