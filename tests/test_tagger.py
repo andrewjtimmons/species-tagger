@@ -219,6 +219,24 @@ class TaggerTest(unittest.TestCase):
                                  "Northern Harrier", None, "English oak"])
         self.assertEqual(assigned[1], assigned[2])
 
+    def test_min_sightings(self):
+        def names(minimum):
+            return {s["common_name"] for s in load_species("california", minimum)}
+
+        self.assertIn("Pearl Kite", names(0))  # seen once
+        self.assertNotIn("Pearl Kite", names(10))
+        self.assertIn("White-tailed Kite", names(10))
+
+    def test_min_sightings_option_reaches_the_model(self):
+        self.jpeg()
+        for options, expected in (([], 10), (["--min-sightings", "3"], 3)):
+            with mock.patch.object(cli, "setup_has_passed", return_value=True), \
+                    mock.patch.object(cli.model, "Classifier",
+                                      return_value=FakeClassifier(HERON)) as made, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                cli.main([str(self.dir), "--device", "cpu", "--dry-run", *options])
+            self.assertEqual(made.call_args.kwargs["min_sightings"], expected)
+
     def test_refuses_to_run_before_setup(self):
         out = io.StringIO()
         with mock.patch.object(cli, "setup_has_passed", return_value=False), \

@@ -60,7 +60,11 @@ def pick_device(requested: str | None = None) -> str:
 
 class Classifier:
     def __init__(
-        self, device: str, offline: bool = True, region: str | None = None
+        self,
+        device: str,
+        offline: bool = True,
+        region: str | None = None,
+        min_sightings: int = 0,
     ) -> None:
         if offline:
             # Setup already downloaded everything. This stops Hugging Face from
@@ -73,13 +77,13 @@ class Classifier:
         self._model = TreeOfLifeClassifier(device=device)
         self._groups = None
         if region:
-            self._limit_to(region)
+            self._limit_to(region, min_sightings)
 
-    def _limit_to(self, region: str) -> None:
+    def _limit_to(self, region: str, min_sightings: int) -> None:
         import torch
 
         assigned, self._groups = group_labels(
-            self._model.get_current_txt_names(), load_species(region)
+            self._model.get_current_txt_names(), load_species(region, min_sightings)
         )
         assigned = torch.tensor(assigned)
         self._kept = torch.nonzero(assigned >= 0).squeeze(1)

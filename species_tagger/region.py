@@ -39,10 +39,13 @@ ALIASES = {
 }
 
 
-def load_species(region: str) -> list[dict]:
+def load_species(region: str, min_sightings: int = 0) -> list[dict]:
+    """The region's species that have been seen there at least min_sightings times."""
     path = resources.files("species_tagger") / "data" / f"{region}.csv"
     with path.open(encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+        return [
+            row for row in csv.DictReader(f) if int(row["observations"]) >= min_sightings
+        ]
 
 
 def _plain(name: str) -> str:

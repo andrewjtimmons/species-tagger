@@ -18,6 +18,7 @@ Where the build differs from or adds to the plan below:
 - `--dry-run` covers every photo, including ones already in the manifest.
 - `--force` removes a keyword the tool added earlier if the new answer is different. Keywords the tool did not add are kept.
 - Portrait CR3s are rotated upright first. The embedded preview is stored sideways, and a sideways test photo was misidentified.
+- Species with fewer than 10 sightings in the California list are left out (`--min-sightings`, added Dec 16, 2026). The default of 10 was chosen from the counts and has not been tested on a batch.
 - Unknown photos can take their species from the photos just before and after them (added Dec 16, 2026, see Bursts in README.md). On the first batch this named 151 of the 343 unknowns. All 151 were looked at: about 14 show a small, blurry bird that is probably, but not certainly, the same species.
 - Subfolders are not searched.
 
@@ -264,4 +265,4 @@ These are the facts the build can rely on, with their sources:
 - Lightroom cloud keywords are a flat list with no hierarchy. See [Lightroom Queen on keyword sync](https://www.lightroomqueen.com/sync-keywords/).
 - Adobe's public Lightroom API has no documented way to write keywords to an existing asset. See this [Adobe community thread](https://community.adobe.com/questions-680/lightroom-partner-api-writing-keywords-title-and-caption-of-existing-assets-1654313) from November 2026.
 
-The speed figures discussed for this project, were estimates: about 0.15–0.3 s per image on the MacBook Air and 15–25 ms on the RTX 4070 Ti Super. Measured on the MacBook (M4): about 0.2–0.3 s per image once the model is loaded, plus about 20 s to start. The RTX figure has not been measured.
+The speed figures discussed for this project were estimates: about 0.15–0.3 s per image on the MacBook Air and 15–25 ms on the RTX 4070 Ti Super. Measured on the MacBook (M4): about 0.2–0.3 s per image once the model is loaded, plus about 20 s to start. The RTX figure has not been measured.

@@ -22,12 +22,20 @@ PREFETCH = 4
 
 DEFAULT_MIN_SCORE = 0.8
 DEFAULT_REGION = "california"
+DEFAULT_MIN_SIGHTINGS = 10
 
 
 def score_arg(text: str) -> float:
     value = float(text)
     if not 0 <= value <= 1:
         raise argparse.ArgumentTypeError("must be between 0 and 1")
+    return value
+
+
+def count_arg(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
     return value
 
 
@@ -55,6 +63,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         choices=[*REGIONS, "none"],
         default=DEFAULT_REGION,
         help="only guess animals found in this region (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--min-sightings",
+        type=count_arg,
+        default=DEFAULT_MIN_SIGHTINGS,
+        metavar="N",
+        help="leave out species seen fewer than N times in the region "
+        "(default: %(default)s)",
     )
     parser.add_argument("--device", choices=model.DEVICES, help="default: auto-detect")
     parser.add_argument(
@@ -225,13 +241,16 @@ def run_folder(args: argparse.Namespace) -> int:
             except ValueError as err:
                 print(err)
                 return 1
+            region = None if args.region == "none" else args.region
             print(
                 f"Loading BioCLIP 2 on {device}, cutoff {args.min_score}, "
-                f"region {args.region}",
+                f"region {args.region}"
+                + (f" (at least {args.min_sightings} sightings)" if region else ""),
                 flush=True,
             )
-            region = None if args.region == "none" else args.region
-            classifier = model.Classifier(device, region=region)
+            classifier = model.Classifier(
+                device, region=region, min_sightings=args.min_sightings
+            )
             failed = classify_photos(todo, classifier, args, manifest, entries, writer)
         if not args.no_bursts:
             filled = fill_bursts(everything, args, manifest, entries, writer)
